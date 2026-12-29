@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FITTRACK</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FITTRACK">
+<meta name="theme-color" content="#ffffff">
+<meta name="claude:search" content="Личный дневник питания и веса на русском языке. Можно задать норму калорий и БЖУ, цель по массе тела, отмечать вес и воду, добавлять еду по фото или вручную и следить за шкалами за день. Трекер калорий.">
+<style>
+:root{color-scheme:light;--bg:#fff;--card:#f2f4f5;--ink:#121416;--mut:#636b70;--line:#dde2e4;--acc:#b6f23b;--accT:#47700a;--on:#121416;--k:#b6f23b;--p:#48b9f5;--f:#ff9c42;--c:#b58bff;--w:#48b9f5;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:0 14px 96px}
+main{max-width:620px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 2px 8px}
+.brand{font-size:27px;font-weight:900;letter-spacing:1.5px;color:var(--accT)}
+.tag{font-size:9px;color:var(--mut);letter-spacing:1.7px}
+h1{font-size:23px;margin:8px 0 3px}h2{font-size:16px;margin:0 0 12px}
+.card{background:var(--card);border-radius:18px;padding:16px;margin:12px 0}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px;margin:4px 0}
+input[type=range]{padding:0;border:0;background:none;accent-color:#86c61a}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 0}
+button{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:13px;cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.stats{gap:12px}.stats .card{margin:0}.stats b{font-size:20px}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.row>*{flex:1}
+.mut{color:var(--mut);font-size:12px}.bad{color:var(--bad);font-size:14px}
+.big{font-size:32px;font-weight:800;color:var(--accT);font-variant-numeric:tabular-nums}
+.bar{height:9px;background:var(--line);border-radius:20px;overflow:hidden;margin:6px 0 10px}
+.bar i{display:block;height:100%;border-radius:20px}
+.line{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.macro{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.donut{width:160px;height:160px;position:relative;margin:0 auto}
+.donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.donut div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut strong{font-size:25px}
+.legend{flex:1;min-width:140px}.legend .line{margin:11px 0}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:7px}
+.item{border-top:1px solid var(--line);padding:9px 0;display:flex;gap:8px;align-items:center;font-size:13px}
+.item div{flex:1;min-width:0;overflow-wrap:anywhere}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);max-width:620px;margin:auto}
+nav button{flex:1;border:0;border-radius:0;padding:9px 4px 11px;background:none;color:var(--mut);font-size:11px}
+nav span{display:block;font-size:19px}
+nav button[aria-current=true]{color:var(--accT)}
+section{display:none}section.on{display:block}
+[hidden]{display:none!important}
+svg{width:100%;height:auto}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="brand">FITTRACK</div><div class="tag">YOUR BODY. YOUR PROGRESS.</div></div><div class="mut" id="hdate"></div></header>
+<div id="status" class="card mut">Загружаю ваши данные…</div>
+
+<section id="s-day" class="on">
+ <h1>Твой прогресс</h1><div class="mut" style="margin-bottom:10px">Ежедневный обзор показателей</div>
+ <div class="row" style="margin:0 0 10px"><button id="prev" style="flex:0" aria-label="Предыдущий день">‹</button><div id="dlabel" style="text-align:center;align-self:center;font-weight:600"></div><button id="next" style="flex:0" aria-label="Следующий день">›</button></div>
+ <div class="card" id="ask">
+  <h2 id="askT">Какой у вас вес сегодня?</h2>
+  <div class="row" style="margin:0"><input id="wIn" type="number" inputmode="decimal" step="0.1" placeholder="кг"><button class="main" id="wSave" style="flex:0 0 auto">Записать</button></div>
+ </div>
+ <div class="card"><b>Калории за день</b><div id="cal"></div></div>
+ <div class="card"><h2>Баланс БЖУ</h2><div id="bars"></div></div>
+ <div class="card">
+  <h2>Вода</h2>
+  <div id="water"></div>
+  <div class="row" style="margin:0"><button data-ml="-250">−250</button><button data-ml="250">+250 мл</button><button data-ml="500">+500 мл</button></div>
+ </div>
+ <div class="grid stats"><div class="card"><div class="mut">Вес</div><b id="hW"></b></div><div class="card"><div class="mut">Цель</div><b id="hG"></b></div></div>
+ <div class="card"><b>Прогресс к цели</b><div id="hGoal"></div></div>
+ <div class="row"><button class="main" data-go="food">+ Питание</button><button data-go="prog">Цель и график</button></div>
+</section>
+
+<section id="s-food">
+ <h1>Дневник питания</h1><div class="mut" id="fdate"></div>
+ <div class="card">
+  <h2>Добавить еду</h2>
+  <label for="photo">Фото блюда</label>
+  <input id="photo" type="file" accept="image/*">
+  <label for="hint">Уточнение (по желанию): вес порции, состав</label>
+  <input id="hint" placeholder="например: гречка 200 г, курица 150 г">
+  <div class="row"><button class="main" id="scan">Распознать</button></div>
+  <div id="aiMsg" class="mut"></div>
+  <label for="mName">Название</label><input id="mName" placeholder="Обед">
+  <div id="sliders"></div>
+  <div class="row"><button class="main" id="add">Записать в дневник</button></div>
+  <div class="mut">Оценка по фото приблизительная: проверьте цифры перед записью.</div>
+ </div>
+ <div class="card"><h2>Приёмы пищи</h2><div id="meals"></div></div>
+</section>
+
+<section id="s-prog">
+ <div class="card">
+  <h2>Цель</h2>
+  <div class="grid"><div><label for="gW">Желаемый вес, кг</label><input id="gW" type="number" step="0.1"></div><div><label for="gD">К какой дате</label><input id="gD" type="date"></div></div>
+  <div class="row"><button class="main" id="gSave">Сохранить цель</button></div>
+  <div id="goal" style="margin-top:10px"></div>
+ </div>
+ <div class="card"><h2>Динамика веса</h2><div id="chart"></div></div>
+ <div class="card"><h2>Последние 7 дней</h2><div id="week"></div></div>
+</section>
+
+<section id="s-prof">
+ <div class="card">
+  <h2>О себе</h2>
+  <div class="grid">
+   <div><label for="sex">Пол</label><select id="sex"><option value="m">Мужской</option><option value="f">Женский</option></select></div>
+   <div><label for="age">Возраст</label><input id="age" type="number"></div>
+   <div><label for="height">Рост, см</label><input id="height" type="number"></div>
+   <div><label for="weight">Вес, кг</label><input id="weight" type="number" step="0.1"></div>
+  </div>
+  <label for="act">Активность</label><select id="act"><option value="1.2">Сидячая</option><option value="1.375">Лёгкая, 1–3 тренировки</option><option value="1.55">Средняя, 3–5 тренировок</option><option value="1.725">Высокая</option></select>
+ </div>
+ <div class="card">
+  <h2>Моя норма на день</h2>
+  <div class="grid">
+   <div><label for="nk">Калории, ккал</label><input id="nk" type="number"></div>
+   <div><label for="np">Белки, г</label><input id="np" type="number"></div>
+   <div><label for="nf">Жиры, г</label><input id="nf" type="number"></div>
+   <div><label for="nc">Углеводы, г</label><input id="nc" type="number"></div>
+   <div><label for="nw">Вода, мл</label><input id="nw" type="number" step="100"></div>
+  </div>
+  <div class="row"><button id="calc">Рассчитать ориентир</button><button class="main" id="pSave">Сохранить</button></div>
+  <div id="pMsg" class="mut"></div>
+ </div>
+</section>
+</main>
+<nav>
+ <button data-tab="day" aria-current="true"><span>⌂</span>Главная</button>
+ <button data-tab="food"><span>◉</span>Питание</button>
+ <button data-tab="prog"><span>⚖</span>Вес</button>
+ <button data-tab="prof"><span>♙</span>Профиль</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>iso(new Date());
+const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const nice=s=>new Date(s+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'long'});
+const MACROS=[['k','Калории','ккал',3000,10],['p','Белки','г',150,1],['f','Жиры','г',120,1],['c','Углеводы','г',300,1]];
+let profile={},days={},cur=today(),ready=false,store=null,filled=false;
+
+function say(t){$('status').textContent=t;$('status').hidden=!t}
+const day=d=>days[d]||{date:d,weight:0,water:0,meals:[]};
+const total=d=>day(d).meals.reduce((a,m)=>{MACROS.forEach(([x])=>a[x]+=num(m[x]));return a},{k:0,p:0,f:0,c:0});
+const lastWeight=()=>{const d=Object.keys(days).sort().reverse().find(x=>days[x].weight>0);return d?days[d].weight:num(profile.weight)};
+
+/* storage: one doc per day, writes are queued */
+let queue=Promise.resolve();
+function save(kind,key){
+ if(!ready){say('Данные ещё загружаются, повторите через несколько секунд.');return false}
+ const data=JSON.parse(JSON.stringify(kind==='day'?days[key]:profile));
+ queue=queue.then(()=>store(kind,key,data)).then(()=>say(store.note||''),()=>say('Не удалось сохранить. Проверьте связь и повторите.'));
+ return true;
+}
+function changeDay(fn,date=cur){
+ if(!ready){say('Данные ещё загружаются…');return false}
+ const d=JSON.parse(JSON.stringify(day(date)));fn(d);days[date]=d;save('day',date);render();return true;
+}
+
+function bar(name,val,max,unit,color){
+ const over=max>0&&val>max;
+ return `<div class="line"><span>${name}</span><span class="${over?'bad':''}"><b>${Math.round(val)}</b>${max?' / '+Math.round(max):''} ${unit}</span></div><div class="bar"><i style="width:${max?Math.min(100,val/max*100):0}%;background:var(--${color})"></i></div>`;
+}
+function render(){
+ const t=today(),d=day(cur),sum=total(cur);
+ $('dlabel').textContent=(cur===t?'Сегодня, ':'')+nice(cur);
+ $('next').disabled=cur>=t;$('prev').disabled=cur<=shift(t,-90);
+ $('askT').textContent=d.weight?`Вес: ${d.weight} кг ✓ (можно исправить)`:(cur===t?'Какой у вас вес сегодня?':'Вес за этот день');
+ $('ask').style.boxShadow=d.weight?'':'inset 0 0 0 2px var(--acc)';
+ $('hdate').textContent=new Date().toLocaleDateString('ru',{day:'numeric',month:'short'});
+ $('fdate').textContent='Записи за: '+$('dlabel').textContent;
+ const goalK=num(profile.nk),left=goalK-sum.k;
+ $('cal').innerHTML=`<span class="big">${Math.round(sum.k)}</span> <span class="mut">/ ${goalK||'—'} ккал</span><div class="bar"><i style="width:${goalK?Math.min(100,sum.k/goalK*100):0}%;background:var(--k)"></i></div><div class="${goalK&&left<0?'bad':'mut'}">${goalK?(left<0?'Сверх нормы '+Math.round(-left):'Осталось '+Math.round(left))+' ккал':'Задайте норму на вкладке «Профиль».'}</div>`;
+ const parts=[['p','Белки',4],['f','Жиры',9],['c','Углеводы',4]],en=parts.reduce((a,[x,,m])=>a+sum[x]*m,0)||1,C=2*Math.PI*47;let off=0;
+ const arcs=parts.map(([x,,m])=>{const len=sum[x]*m/en*C,a=`<circle cx="60" cy="60" r="47" fill="none" stroke="var(--${x})" stroke-width="13" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}"/>`;off+=len;return a}).join('');
+ $('bars').innerHTML=`<div class="macro"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="47" fill="none" stroke="var(--line)" stroke-width="13"/>${arcs}</svg><div><strong>${Math.round(sum.k)}</strong><span class="mut">ККАЛ СЪЕДЕНО</span></div></div><div class="legend">${parts.map(([x,n])=>`<div class="line"><span><i class="dot" style="background:var(--${x})"></i>${n}</span><b>${Math.round(sum[x]*{p:4,f:9,c:4}[x]/en*100)}%</b></div>`).join('')}</div></div>`+parts.map(([x,n])=>bar(n,sum[x],num(profile['n'+x]),'г',x)).join('');
+ $('water').innerHTML=bar('Выпито',d.water,num(profile.nw)||2000,'мл','w');
+ $('meals').innerHTML=d.meals.length?d.meals.map((m,i)=>`<div class="item"><div>${esc(m.name)}<div class="mut">${Math.round(num(m.k))} ккал · Б ${Math.round(num(m.p))} · Ж ${Math.round(num(m.f))} · У ${Math.round(num(m.c))}</div></div><button data-del="${i}" aria-label="Удалить">✕</button></div>`).join(''):'<div class="mut">Пока ничего не записано.</div>';
+ $('week').innerHTML=Array.from({length:7},(_,i)=>shift(t,-i)).map(x=>{const s=total(x),q=day(x);return `<div class="item"><div>${nice(x)}<div class="mut">${Math.round(s.k)} ккал · Б ${Math.round(s.p)} · Ж ${Math.round(s.f)} · У ${Math.round(s.c)} · вода ${num(q.water)} мл</div></div><b>${q.weight?num(q.weight)+' кг':'—'}</b></div>`}).join('');
+ renderGoal();renderChart();
+ $('hW').textContent=lastWeight()?lastWeight()+' кг':'—';
+ $('hG').textContent=profile.goalW?num(profile.goalW)+' кг':'—';
+ $('hGoal').innerHTML=(profile.goalD?'<div class="mut">До '+nice(profile.goalD)+' '+profile.goalD.slice(0,4)+'</div>':'')+$('goal').innerHTML;
+}
+function renderGoal(){
+ const g=num(profile.goalW),end=profile.goalD,w=lastWeight(),h=num(profile.height)/100;
+ if(!g||!end){$('goal').innerHTML='<div class="mut">Укажите желаемый вес и срок.</div>';return}
+ if(!w){$('goal').innerHTML='<div class="mut">Запишите текущий вес.</div>';return}
+ const left=g-w,n=Math.round((new Date(end+'T12:00')-new Date(today()+'T12:00'))/864e5),start=num(profile.goalStart)||w;
+ const done=start===g?1:Math.max(0,Math.min(1,(start-w)/(start-g)));
+ let out=bar('Пройдено пути',done*100,100,'%','acc');
+ if(Math.abs(left)<0.3)out+='<b>Цель достигнута 🎉</b>';
+ else if(n<=0)out+='<div class="bad">Срок прошёл — выберите новую дату.</div>';
+ else{
+  const wk=left/n*7;
+  out+=`<div>Осталось <b>${Math.abs(left).toFixed(1)} кг</b> (${left<0?'сбросить':'набрать'}) за ${n} дн.</div>`;
+  if(h&&g/(h*h)<18.5)out+='<div class="bad">Такой вес ниже здоровой нормы для вашего роста. Обсудите цель с врачом.</div>';
+  else if(Math.abs(wk)>w*(left<0?0.01:0.005))out+='<div class="bad">Темп слишком быстрый для здоровья. Увеличьте срок.</div>';
+  else out+=`<div class="mut">Нужный темп: ${Math.abs(wk).toFixed(2)} кг в неделю.</div>`;
+ }
+ $('goal').innerHTML=out;
+}
+function renderChart(){
+ const pts=Object.keys(days).sort().filter(x=>days[x].weight>0).slice(-30).map(x=>[x,num(days[x].weight)]);
+ if(!pts.length){$('chart').innerHTML='<div class="mut">График появится после первой записи веса.</div>';return}
+ const g=num(profile.goalW),vals=pts.map(p=>p[1]).concat(g?[g]:[]),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;
+ const t0=Date.parse(pts[0][0]),span=Date.parse(pts.at(-1)[0])-t0;
+ const X=d=>span?36+(Date.parse(d)-t0)/span*274:173,Y=v=>10+(hi-v)/(hi-lo)*130;
+ const lbl=(x,y,s,a='start')=>`<text x="${x}" y="${y}" font-size="11" text-anchor="${a}" fill="var(--mut)">${s}</text>`;
+ $('chart').innerHTML=`<svg viewBox="0 0 320 165" role="img" aria-label="График веса">${lbl(0,14,hi.toFixed(0))}${lbl(0,142,lo.toFixed(0))}${g?`<line x1="36" x2="310" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--k)" stroke-dasharray="5 4"/>${lbl(310,Y(g)-4,'цель '+g,'end')}`:''}<polyline fill="none" stroke="#72a80f" stroke-width="2.5" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>${pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="#72a80f"/>`).join('')}${lbl(36,160,nice(pts[0][0]))}${pts.length>1?lbl(310,160,nice(pts.at(-1)[0]),'end'):''}</svg>`;
+}
+const PF=['sex','age','height','weight','act','nk','np','nf','nc','nw'];
+function fill(){
+ PF.forEach(k=>{if(profile[k]!==undefined&&profile[k]!=='')$(k).value=profile[k]});
+ if(profile.goalW)$('gW').value=profile.goalW;
+ if(profile.goalD)$('gD').value=profile.goalD;
+}
+
+/* sliders linked to number fields */
+$('sliders').innerHTML=MACROS.map(([x,n,u,max,st])=>`<label for="m${x}">${n}, ${u}</label><div class="row" style="margin:0;flex-wrap:nowrap;align-items:center"><input type="range" id="r${x}" min="0" max="${max}" step="${st}" value="0" aria-label="${n}"><input type="number" id="m${x}" inputmode="decimal" min="0" style="flex:0 0 90px" placeholder="0"></div>`).join('');
+MACROS.forEach(([x])=>{$('r'+x).oninput=()=>$('m'+x).value=$('r'+x).value;$('m'+x).oninput=()=>$('r'+x).value=num($('m'+x).value)});
+const setMacro=(x,v)=>{$('m'+x).value=v;$('r'+x).value=v};
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-current',x===b));
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+b.dataset.tab));scrollTo(0,0)});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>document.querySelector('[data-tab='+b.dataset.go+']').click());
+$('prev').onclick=()=>{cur=shift(cur,-1);$('wIn').value='';render()};
+$('next').onclick=()=>{cur=shift(cur,1);$('wIn').value='';render()};
+$('wSave').onclick=()=>{const w=num($('wIn').value);if(w<20||w>400){say('Введите вес от 20 до 400 кг.');return}if(changeDay(d=>d.weight=w))$('wIn').value=''};
+document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>changeDay(d=>d.water=Math.max(0,num(d.water)+Number(b.dataset.ml))));
+$('add').onclick=()=>{
+ const m={name:$('mName').value.trim()||'Приём пищи'};
+ MACROS.forEach(([x])=>m[x]=Math.max(0,num($('m'+x).value)));
+ if(!m.k&&!m.p&&!m.f&&!m.c){$('aiMsg').textContent='Укажите калории или БЖУ.';return}
+ if(changeDay(d=>d.meals.push(m))){$('mName').value='';$('hint').value='';$('photo').value='';$('aiMsg').textContent='Записано ✓';MACROS.forEach(([x])=>setMacro(x,''))}
+};
+$('meals').onclick=e=>{const i=e.target.dataset.del;if(i!==undefined)changeDay(d=>d.meals.splice(Number(i),1))};
+$('pSave').onclick=()=>{
+ if(!ready){say('Данные ещё загружаются…');return}
+ PF.forEach(k=>profile[k]=$(k).value);save('profile');render();$('pMsg').textContent='Сохранено ✓';
+};
+$('calc').onclick=()=>{
+ const a=num($('age').value),h=num($('height').value),w=num($('weight').value);
+ if(!a||!h||!w){$('pMsg').textContent='Сначала укажите возраст, рост и вес.';return}
+ if(a<18){$('pMsg').textContent='До 18 лет норму лучше подобрать вместе с врачом.';return}
+ const k=Math.round((10*w+6.25*h-5*a+($('sex').value==='m'?5:-161))*num($('act').value)/10)*10;
+ $('nk').value=k;$('np').value=Math.round(k*.2/4);$('nf').value=Math.round(k*.3/9);$('nc').value=Math.round(k*.5/4);$('nw').value=Math.round(w*30/100)*100;
+ $('pMsg').textContent='Это ориентир для поддержания веса (формула Миффлина — Сан-Жеора). Измените цифры под себя и нажмите «Сохранить».';
+};
+$('gSave').onclick=()=>{
+ const g=num($('gW').value),d=$('gD').value;
+ if(g<20||g>400||!d||d<=today()){say('Укажите вес и дату в будущем.');return}
+ if(!ready){say('Данные ещё загружаются…');return}
+ profile.goalW=g;profile.goalD=d;profile.goalStart=lastWeight()||0;save('profile');say('');render();
+};
+
+/* photo recognition */
+const samplePromise=window.claude?.use?window.claude.use('sample'):Promise.resolve(null);
+async function shrink(file){
+ const img=await createImageBitmap(file),s=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
+ c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ return new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+}
+$('scan').onclick=async()=>{
+ const file=$('photo').files[0],hint=$('hint').value.trim(),msg=$('aiMsg');
+ if(!file&&!hint){msg.textContent='Добавьте фото или опишите блюдо.';return}
+ $('scan').disabled=true;msg.textContent='Распознаю, это может занять до минуты…';
+ try{
+  const sample=await samplePromise;
+  if(!sample){msg.textContent='Распознавание здесь недоступно. Введите значения вручную.';return}
+  const opts={modelTier:'default',cache:false};
+  if(file){
+   if(!(await sample.limits()).images){msg.textContent='Отправка фото здесь недоступна. Опишите блюдо словами и уберите фото.';return}
+   opts.images=[await shrink(file)];
+  }
+  const r=await sample.json('Оцени еду '+(file?'на фото':'по описанию')+'. Уточнение пользователя: '+(hint||'нет')+'. Верни только JSON: {"food":true,"name":"краткое название по-русски с примерным весом порции","k":ккал,"p":белки_г,"f":жиры_г,"c":углеводы_г} — числа за всю порцию. Если еды нет, {"food":false}.',opts);
+  if(!r||!r.food){msg.textContent='Не вижу здесь еды. Попробуйте другое фото.';return}
+  $('mName').value=String(r.name||'').slice(0,80);
+  MACROS.forEach(([x])=>setMacro(x,Math.round(Math.max(0,num(r[x])))));
+  msg.textContent='Готово. Проверьте цифры и нажмите «Записать в дневник».';
+ }catch(e){
+  msg.textContent=e&&e.code==='rate_limited'?'Слишком много запросов, подождите немного.':'Не получилось распознать. Попробуйте ещё раз или введите вручную.';
+ }finally{$('scan').disabled=false}
+};
+
+/* GitHub version: no photo recognition */
+['photo','hint'].forEach(i=>{$(i).hidden=true;document.querySelector('label[for='+i+']').hidden=true});
+$('scan').parentElement.hidden=true;
+[...document.querySelectorAll('.mut')].filter(e=>e.textContent.startsWith('Оценка по фото')).forEach(e=>e.hidden=true);
+
+/* load */
+function loaded(){ready=true;if(!filled){filled=true;fill()}say(store.note||'');render()}
+function local(){
+ let s={};try{s=JSON.parse(localStorage.getItem('foodDiary'))||{}}catch(e){}
+ profile=s.profile||{};days=s.days||{};
+ store=async()=>localStorage.setItem('foodDiary',JSON.stringify({profile,days}));
+ store.note='Данные сохраняются только в этом браузере.';
+ loaded();
+}
+async function start(){
+ render();
+ if(!window.claude?.use){local();return}
+ const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+ const uid=db&&user?await user.id():null;
+ if(!uid||await user.can?.('data.write')===false){local();return}
+ const root='data/users/'+uid,col=db.collection(root+'/lists/days'),pdoc=db.doc(root+'/profile');
+ store=(kind,key,data)=>kind==='day'?col.doc(key).set(data):pdoc.set(data);
+ let gotP=false,gotD=false;
+ const timer=setTimeout(()=>say('Данные долго не загружаются. Проверьте связь.'),10000);
+ const check=()=>{if(gotP&&gotD){clearTimeout(timer);loaded()}};
+ const fail=()=>{clearTimeout(timer);say('Не удалось загрузить данные. Откройте приложение заново.')};
+ pdoc.onSnapshot(s=>{if(s.exists)profile={...s.data()};else if(s.metadata?.fromCache)return;gotP=true;check()},fail);
+ col.orderBy('date','desc').limit(100).onSnapshot(q=>{
+  if(q.metadata?.fromCache&&!q.docs.length)return;
+  q.docs.forEach(s=>{const v=JSON.parse(JSON.stringify(s.data()));days[v.date]={...v,meals:v.meals||[]}});
+  gotD=true;check()},fail);
+}
+let seen=today();
+document.addEventListener('visibilitychange',()=>{if(today()!==seen){if(cur===seen)cur=today();seen=today();$('wIn').value='';render()}});
+start().catch(()=>say('Не удалось запустить хранилище. Откройте приложение заново.'));
+</script>
+</body>
+</html>
